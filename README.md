@@ -26,8 +26,6 @@ https://github.com/user-attachments/assets/e92169b7-23c2-4fe3-bc6a-10abf8c70550
 
 ---
 
----
-
 ## 🎯 O Problema Real
 
 Empresas de TI terceirizadas que atendem prefeituras, escolas e postos de saúde costumam depender de sistemas legados onde o técnico de campo precisa navegar por **5 a 6 telas diferentes** para registrar uma única ordem de serviço — gastando mais tempo no software do que no hardware.
