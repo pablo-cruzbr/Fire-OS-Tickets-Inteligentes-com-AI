@@ -1,0 +1,142 @@
+/*
+ * Cortaí — Versão 2 (rota /v2).
+ * Paleta "barbearia de cinema": espresso, nogueira, couro, conhaque, latão e creme.
+ * Tokens com nomes próprios (não colidem com a v1); só geram CSS quando usados em src/features/v2.
+ *
+ * Contraste (WCAG):
+ *   cream  #f3e7d3 / espresso  15.9   · smoke #b9a48c / espresso 8.1 · smoke / walnut 7.0
+ *   brass  #d9a35b / espresso   8.7   · espresso / brass (botão) 8.7
+ *   cream  / leather #5a2618    9.9   · cream / oxblood 7.9 · brass / leather 5.4
+ *   sepia  #3b2618 / parchment 11.2   · umber #6b5240 / parchment 5.7 · oxblood / parchment 7.6
+ *   cognac #a0522d só decorativo (3.5 no escuro).
+ */
+
+@theme {
+  --color-espresso: #120b07;
+  --color-espresso-2: #1a100a;
+  --color-walnut: #2a1a10;
+  --color-walnut-2: #3a2416;
+  --color-leather: #5a2618;
+  --color-oxblood: #7a2a1e;
+  --color-cognac: #a0522d; /* decorative only */
+  --color-brass: #d9a35b;
+  --color-brass-2: #e7b873;
+  --color-cream: #f3e7d3;
+  --color-smoke: #b9a48c;
+  --color-parchment: #efe3cf;
+  --color-parchment-2: #e6d6bd;
+  --color-sepia: #3b2618;
+  --color-umber: #6b5240;
+
+  --shadow-glow: 0 0 0 1px rgb(217 163 91 / 0.35), 0 30px 80px -30px rgb(217 163 91 / 0.45);
+  --shadow-deep: 0 1px 0 rgb(243 231 211 / 0.06) inset, 0 40px 90px -40px rgb(0 0 0 / 0.85);
+  --shadow-paper: 0 1px 2px rgb(59 38 24 / 0.06), 0 18px 40px -24px rgb(59 38 24 / 0.35);
+
+  --text-display: clamp(2.75rem, 1.6rem + 5vw, 6rem);
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.015em;
+  --text-h2x: clamp(2.25rem, 1.5rem + 3vw, 4rem);
+  --text-h2x--line-height: 1.02;
+  --text-h2x--letter-spacing: -0.01em;
+
+  --animate-marquee: marquee 48s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-float-slow: float 9s ease-in-out infinite;
+  --animate-flicker: flicker 6s ease-in-out infinite;
+  --animate-rise: rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes flicker {
+    0%,
+    100% {
+      opacity: 0.85;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+}
+
+/* Film grain for dark surfaces (cream specks). Decorative. */
+@utility bg-film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.82 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Dark walnut wood planks, built only with gradients. Decorative. */
+@utility bg-walnut-wood {
+  background-color: var(--color-walnut);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.28) 0 1px,
+      transparent 1px 220px
+    ),
+    repeating-linear-gradient(
+      92deg,
+      rgb(160 82 45 / 0.07) 0 2px,
+      transparent 2px 9px,
+      rgb(18 11 7 / 0.12) 9px 10px,
+      transparent 10px 23px
+    ),
+    repeating-linear-gradient(
+      88deg,
+      transparent 0 37px,
+      rgb(217 163 91 / 0.035) 37px 41px,
+      transparent 41px 67px
+    ),
+    linear-gradient(180deg, #2f1d12 0%, #24160d 50%, #1c110a 100%);
+}
+
+/* Barber-pole hairline (accent only). */
+@utility bg-pole-fine {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #c0392b 0 6px,
+    var(--color-cream) 6px 9px,
+    #1f5f7a 9px 15px,
+    var(--color-cream) 15px 18px
+  );
+}
+
+@layer base {
+  /* Headings in v2 always carry an explicit text-* utility (utilities beat this base layer). */
+  .theme-v2 ::selection {
+    background: var(--color-brass);
+    color: var(--color-espresso);
+  }
+  .theme-v2 :focus-visible {
+    outline: 2px solid var(--color-brass);
+    outline-offset: 3px;
+  }
+  .theme-v2 .on-light :focus-visible {
+    outline-color: var(--color-oxblood);
+  }
+}

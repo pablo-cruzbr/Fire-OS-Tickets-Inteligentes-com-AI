@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="64" height="64">
+  <rect width="34" height="34" rx="8" fill="#f6f2ec"/>
+  <defs>
+    <clipPath id="p">
+      <rect x="11" y="3" width="12" height="28" rx="6"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#p)">
+    <rect x="11" y="3" width="12" height="28" fill="#fffdf9"/>
+    <g transform="rotate(-35 17 17)">
+      <rect x="-8" y="-11" width="50" height="3" fill="#d62828"/>
+      <rect x="-8" y="-4" width="50" height="3" fill="#1f6f8b"/>
+      <rect x="-8" y="3" width="50" height="3" fill="#d62828"/>
+      <rect x="-8" y="10" width="50" height="3" fill="#1f6f8b"/>
+      <rect x="-8" y="17" width="50" height="3" fill="#d62828"/>
+      <rect x="-8" y="24" width="50" height="3" fill="#1f6f8b"/>
+      <rect x="-8" y="31" width="50" height="3" fill="#d62828"/>
+      <rect x="-8" y="38" width="50" height="3" fill="#1f6f8b"/>
+      <rect x="-8" y="45" width="50" height="3" fill="#d62828"/>
+    </g>
+  </g>
+  <rect x="11" y="3" width="12" height="28" rx="6" fill="none" stroke="#1d1716" stroke-width="1.5"/>
+</svg>
