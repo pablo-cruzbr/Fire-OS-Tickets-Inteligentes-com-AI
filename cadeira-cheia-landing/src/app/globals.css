@@ -1,0 +1,166 @@
+@import "tailwindcss";
+/* Versão 2 (/v2): tokens e utilitários próprios, sem efeito na v1. */
+@import "../features/v2/theme.css";
+
+@theme {
+  --color-couro: #6b2c1c;
+  --color-couro-claro: #874029;
+  --color-couro-50: #f2e2d4;
+  --color-ambar: #e0a95e;
+  --color-madeira: #2b1a10;
+  --color-poste: #1f6f8b;
+  --color-poste-50: #e3eff3;
+  --color-faixa: #d62828; /* decorative only, never text */
+  --color-ok: #2f6b3a;
+  --color-ok-50: #e6efe7;
+  --color-alerta: #b3261e;
+  --color-alerta-50: #fbe9e7;
+  --color-papel: #e8d5ba;
+  --color-card: #f5e9d6;
+  --color-ink: #1c110a;
+  --color-body: #3f2b1f;
+  --color-muted: #654e3d;
+  --color-line: #d4ba98;
+  --color-line-strong: #b8956c;
+  --color-wa-bg: #efeae2;
+  --color-wa-bubble: #d9fdd3;
+  --color-wa-head: #075e54;
+
+  --text-hero: clamp(2.5rem, 1.6rem + 3.6vw, 4.5rem);
+  --text-hero--line-height: 1.03;
+  --text-hero--letter-spacing: -0.01em;
+  --text-h2: clamp(2rem, 1.45rem + 2.2vw, 3.25rem);
+  --text-h2--line-height: 1.08;
+  --text-h3: clamp(1.375rem, 1.2rem + 0.6vw, 1.625rem);
+  --text-h3--line-height: 1.2;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.35;
+  --text-lead: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+  --text-lead--line-height: 1.6;
+  --text-eyebrow: 0.8125rem;
+  --text-eyebrow--letter-spacing: 0.12em;
+  --text-price: clamp(2.5rem, 2.2rem + 1vw, 3rem);
+  --text-price--line-height: 1;
+
+  --radius-chip: 999px;
+  --radius-btn: 12px;
+  --radius-tile: 14px;
+  --radius-card: 20px;
+  --radius-phone: 40px;
+
+  --shadow-card: 0 1px 2px rgb(43 26 16 / 0.04), 0 8px 24px -12px rgb(43 26 16 / 0.16);
+  --shadow-lift: 0 2px 4px rgb(43 26 16 / 0.05), 0 24px 48px -20px rgb(43 26 16 / 0.28);
+  --shadow-phone: 0 0 0 1px rgb(43 26 16 / 0.08), 0 40px 80px -32px rgb(43 26 16 / 0.45);
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-dm-serif), Georgia, "Times New Roman", serif;
+}
+
+@utility container-page {
+  width: 100%;
+  max-width: 75rem;
+  margin-inline: auto;
+  padding-inline: 20px;
+  @media (width >= 48rem) {
+    padding-inline: 32px;
+  }
+  @media (width >= 64rem) {
+    padding-inline: 40px;
+  }
+}
+
+@utility section-y {
+  padding-block: 5rem;
+  @media (width >= 48rem) {
+    padding-block: 7rem;
+  }
+}
+
+@utility bg-pole {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-faixa) 0 10px,
+    var(--color-card) 10px 16px,
+    var(--color-poste) 16px 26px,
+    var(--color-card) 26px 32px
+  );
+}
+
+/* Faint paper grain for warm surfaces (decorative). */
+@utility bg-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.09 0 0 0 0 0.08 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 88px;
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-papel font-sans text-body antialiased;
+    line-height: 1.6;
+    font-feature-settings: "ss01", "cv11";
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-ink;
+    font-weight: 400;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  .tone-dark h1,
+  .tone-dark h2,
+  .tone-dark h3 {
+    color: var(--color-papel);
+  }
+  ::selection {
+    background: var(--color-couro-50);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-poste);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  .tone-dark :focus-visible {
+    outline-color: var(--color-papel);
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  main:focus {
+    outline: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
