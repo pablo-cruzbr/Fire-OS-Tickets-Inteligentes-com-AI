@@ -65,7 +65,7 @@ async function downloadPdf(element: HTMLElement, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Public /os-digital/[id] page: the OS sheet with print and PDF download. */
+/** Standalone /os-digital/[id] page (session required, see middleware): the OS sheet with print and PDF download. */
 export function OSDigitalView({ os, fotos }: { os: OrdemdeServicoProps | null; fotos: Foto[] }) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const [generating, setGenerating] = useState(false);

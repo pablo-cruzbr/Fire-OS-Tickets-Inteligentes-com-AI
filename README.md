@@ -7,7 +7,7 @@ https://github.com/user-attachments/assets/e92169b7-23c2-4fe3-bc6a-10abf8c70550
 ### *"Engenharia focada na eficiência: Eliminando a burocracia na gestão de Serviços de Informática."*
 
 <p align="center">
-  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js_14-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" /></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" /></a>
   <a href="https://reactjs.org/"><img src="https://img.shields.io/badge/React-61DAFB?style=for-the-badge&logo=react&logoColor=black" /></a>
   <a href="https://reactnative.dev/"><img src="https://img.shields.io/badge/React_Native-61DAFB?style=for-the-badge&logo=react&logoColor=black" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" /></a>
@@ -56,8 +56,8 @@ O Fire OS opera como um **monorepo com 3 camadas integradas**:
 
 ```mermaid
 graph TB
-  subgraph Web["🌐 Web Dashboard — Next.js 14 (App Router)"]
-    FE["Painel Administrativo<br/>SSR + Client Components + SCSS Modules"]
+  subgraph Web["🌐 Web Dashboard — Next.js 16 (App Router)"]
+    FE["Painel Administrativo<br/>SSR + Client Components + Tailwind CSS"]
   end
 
   subgraph Mobile["📱 App Mobile — React Native + Expo"]
@@ -68,25 +68,44 @@ graph TB
     API["REST API<br/>JWT Auth · RBAC/CASL · Zod"]
     DB[("PostgreSQL<br/>Prisma ORM")]
     REDIS[("Redis<br/>Cache-aside + Fila BullMQ")]
-    WORKER["Worker<br/>(processo separado)"]
+    WORKER["Worker de upload<br/>(processo separado)"]
   end
 
   subgraph External["☁️ Serviços Externos"]
     CDN["Cloudinary<br/>(Upload de Imagens)"]
     MAPS["Google Maps / Waze<br/>(Navegação do Técnico)"]
+    AI["Groq (LLM)<br/>via Vercel AI SDK"]
   end
 
   FE  -->|"HTTPS / JSON"| API
   APP -->|"HTTPS / JSON"| API
   API --> DB
   API -->|"cache-aside (totais, listas)"| REDIS
-  REDIS -.->|"fila — protótipo, ainda não ligado ao fluxo real"| WORKER
-  WORKER -.->|"upload"| CDN
-  APP -->|"Multipart Upload"| CDN
+  API -->|"POST /foto → job na fila"| REDIS
+  REDIS -->|"fila upload-imagem"| WORKER
+  WORKER -->|"upload (3 tentativas)"| CDN
+  WORKER -->|"grava FotoOrdemServico"| DB
+  API -->|"/ai/chat"| AI
   APP -->|"Deep Link"| MAPS
 ```
 
-*Diagrama completo (camadas internas do backend, sequence diagrams de request/cache, e o "antes vs. depois" de cada pilar) em [`Backend/estudos-pleno/ARQUITETURA-ANTES-DEPOIS.md`](Backend/estudos-pleno/ARQUITETURA-ANTES-DEPOIS.md).*
+*Diagrama completo (camadas internas do backend, sequence diagrams de request/cache, e o "antes vs. depois" de cada pilar) em [`Backend/estudos-pleno/fire-os/ARQUITETURA-ANTES-DEPOIS.md`](Backend/estudos-pleno/fire-os/ARQUITETURA-ANTES-DEPOIS.md).*
+
+### Fluxo de uma requisição no backend
+
+```
+Cliente ──► express.json / cors / fileUpload
+        ──► publicRouter   (/users, /session, listas de referência)
+        ──► privateRouter
+              isAuthenticated   JWT Bearer → req.user_id, user_role, user_tecnico_id   (401)
+              can([...])        RBAC por role                                         (403)
+              validate(schema)  Zod em body / params / query                          (422)
+              authorizeOwnership CASL — TECNICO só edita o que é dele                 (404 / 403)
+              Controller → Service → Repository → Prisma → PostgreSQL
+        ──► errorHandler  Zod 422 · AppError · Prisma P2002 409 / P2025 404 / P2003 400 · 500
+```
+
+Upload de fotos é assíncrono: `POST /foto` coloca um job na fila BullMQ e responde `202` na hora. O worker (`npm run worker`) envia a foto ao Cloudinary e grava o registro no Postgres, com 3 tentativas e backoff exponencial. Painel da fila: `npm run queue:dashboard` (Bull Board).
 
 ---
 
@@ -95,12 +114,12 @@ graph TB
 ```
 fire-os/                              # Monorepo
 │
-├── Frontend/                         # Next.js 14 — Painel Administrativo Web
+├── Frontend/                         # Next.js 16 — Painel Administrativo Web
 │   └── src/
 │       ├── app/
 │       │   ├── dashboard/            # Rotas protegidas do painel
 │       │   │   ├── tickets/          # Lista de OS + filtros + relatório Excel
-│       │   │   ├── ticketscount/     # Calendário técnico (DHTMLX Scheduler)
+│       │   │   ├── ticketscount/     # Calendário técnico (componente próprio)
 │       │   │   ├── controles/        # Assistência técnica, laboratório, laudos
 │       │   │   ├── compras/          # Solicitações de compra
 │       │   │   ├── usuarios/         # Gestão de usuários e técnicos
@@ -121,8 +140,13 @@ fire-os/                              # Monorepo
 │       │   ├── status_categorias/    # Listas de status, tipos, clientes...
 │       │   └── user/                 # Auth e gestão de usuários
 │       ├── services/                 # Regras de negócio (List, Create, Update...)
-│       ├── Middleware/               # Autenticação JWT
-│       └── routes.ts                 # Registro centralizado de todas as rotas
+│       ├── repositories/             # Acesso ao Prisma (injetável, testável com fake)
+│       ├── schemas/                  # Schemas Zod de entrada
+│       ├── Middleware/               # JWT, RBAC (can), CASL (ownership), validate, errorHandler
+│       ├── permissions/              # Regras CASL por role
+│       ├── queue/                    # Fila BullMQ, worker de upload, Bull Board
+│       ├── api/ai/                   # Assistente de IA (Groq)
+│       └── routes.ts                 # Router público + router privado
 │
 └── FireOS-App/                      # React Native + Expo — App do Técnico
     └── src/
@@ -141,13 +165,13 @@ fire-os/                              # Monorepo
 
 ### 💻 Web Dashboard (Next.js)
 - Dashboard de OS com status: Aberta, Em Deslocamento, Em Andamento, Pausada, Concluída
-- Calendário técnico com drag-and-drop para reagendamento (DHTMLX Scheduler)
+- Calendário técnico próprio com drag-and-drop para reagendamento (grava `agendadoEm`)
 - Popup de overflow de eventos por dia (estilo Google Calendar)
 - Relatório de OS em Excel (.xlsx) com filtros por período, tarefa, status, tipo, cliente e instituição
 - Gestão de clientes, unidades, técnicos e usuários
 - Controle de patrimônio: assistência técnica, laboratório, laudos, estabilizadores
 - Documentação técnica com assinatura digital
-- Autenticação JWT com tokens em cookies HttpOnly
+- Autenticação JWT com token em cookie de sessão, validado no `middleware.ts` do Next.js
 
 ### 📱 Mobile App (React Native + Expo)
 - Filtro automático por técnico atribuído (segurança de dados)
@@ -159,13 +183,14 @@ fire-os/                              # Monorepo
 - Atualização ao vivo do modal após edição
 
 ### ⚙️ Backend (Node.js + Express)
-- API REST com mais de 80 endpoints documentados em `routes.ts`
+- API REST com mais de 110 endpoints em `routes.ts`, separados em router público e privado (`isAuthenticated` aplicado uma vez para todo o router privado)
 - Autenticação JWT com middleware de proteção por rota
 - Autorização por role (RBAC) e por dono do recurso (CASL) nas rotas sensíveis — só `ADMIN` remove entidades críticas, técnico só edita a própria ordem de serviço
-- Validação de entrada com Zod e middleware global de tratamento de erro (piloto: Ordem de Serviço) — erro de input vira 422 com a lista de campos, erros do Prisma viram o status HTTP certo automaticamente
-- Camada de Repository com injeção de dependência (piloto: Ordem de Serviço) — Service não fala mais direto com o Prisma, fica testável com um repository fake
+- Validação de entrada com Zod (30 schemas, aplicados nas rotas de escrita) e middleware global de tratamento de erro — erro de input vira 422 com a lista de campos, erros do Prisma viram o status HTTP certo automaticamente
+- Camada de Repository com injeção de dependência (14 repositórios) — Service não fala direto com o Prisma, fica testável com um repository fake
 - Cache-aside com Redis (totais de status, lista de técnicos) com TTL calibrado por tipo de dado e fallback automático se o Redis cair, sem derrubar a rota
-- Fila assíncrona (BullMQ + Redis) prototipada para upload de mídia — ainda não ligada ao fluxo real de fotos/assinatura
+- Fila assíncrona (BullMQ + Redis) no upload de fotos da OS — a API responde `202` na hora e um worker separado envia ao Cloudinary, com retry e backoff exponencial
+- Assistente de IA (`POST /ai/chat`, rota privada) com Groq via Vercel AI SDK
 - Criptografia de senhas com bcrypt
 - ORM Prisma com PostgreSQL — migrações versionadas
 - Exportação de relatórios via ExcelJS com estilização de planilha
@@ -178,15 +203,15 @@ fire-os/                              # Monorepo
 
 | Camada | Tecnologias |
 |---|---|
-| **Frontend Web** | Next.js 14, React, TypeScript, SCSS Modules, react-select, ExcelJS |
+| **Frontend Web** | Next.js 16, React, TypeScript, Tailwind CSS, react-select, SheetJS (xlsx) |
 | **Mobile** | React Native, Expo, Context API, AsyncStorage, Axios |
 | **Backend** | Node.js, Express, TypeScript, JWT, bcrypt, Zod, CASL |
 | **Banco de Dados** | PostgreSQL, Prisma ORM |
-| **Cache & Filas** | Redis (cache-aside), BullMQ (protótipo) |
+| **Cache & Filas** | Redis (cache-aside), BullMQ + Bull Board (upload de fotos) |
 | **Armazenamento** | Cloudinary (imagens) |
-| **Testes & CI** | Vitest (backend, 211 testes, ~31% de cobertura), GitHub Actions |
+| **IA** | Vercel AI SDK + Groq |
+| **Testes & CI** | Vitest (backend, 228 testes unitários, ~33% de cobertura), Testcontainers (integração/E2E com Postgres real), GitHub Actions |
 | **Infraestrutura** | Docker + Docker Compose (Postgres, Redis, API) |
-| **Calendário** | DHTMLX Scheduler v7 |
 | **Deploy Mobile** | Expo EAS Build + EAS Update |
 
 ---
@@ -207,13 +232,16 @@ npm install
 
 # Configure as variáveis de ambiente
 cp .env.example .env
-# Edite o .env com suas credenciais do PostgreSQL e JWT_SECRET
+# Edite o .env com as variáveis da tabela abaixo
 
 # Rode as migrações do banco
 npx prisma migrate dev
 
-# Inicie o servidor
+# Inicie o servidor (porta 3334)
 npm run dev
+
+# Em outro terminal: worker da fila de upload de fotos
+npm run worker
 ```
 
 ### 2. Frontend Web
@@ -246,8 +274,10 @@ npx expo start
 | Variável | Onde | Descrição |
 |---|---|---|
 | `DATABASE_URL` | Backend | String de conexão PostgreSQL |
-| `JWT_SECRET` | Backend | Chave secreta para tokens JWT |
-| `CLOUDINARY_URL` | Backend | Credenciais do Cloudinary |
+| `JWT_SECREATE` | Backend | Chave secreta para tokens JWT (o código lê esse nome, com essa grafia) |
+| `CLOUDINARY_NAME` / `CLOUDINARY_KEY` / `CLOUDINARY_SECRET` | Backend | Credenciais do Cloudinary |
+| `REDIS_URL` | Backend | Conexão Redis (cache e fila BullMQ) |
+| `GROQ_API_KEY` | Backend | Chave da API Groq (assistente de IA) |
 | `NEXT_PUBLIC_API_URL` | Frontend | URL base da API |
 
 ---
@@ -264,13 +294,15 @@ Hoje mantenho este projeto como portfólio autoral e continuo evoluindo a arquit
 
 ## 🔜 Próximos Passos (Roadmap Técnico - Rumo ao Nível Pleno)
 
-- [x] **Autorização (RBAC):** controle de acesso por role (ADMIN/TECNICO/USER) nas rotas críticas da API, e por dono do recurso (CASL) na Ordem de Serviço — técnico só edita a que está atribuída a ele
+- [x] **Autorização (RBAC):** controle de acesso por role (ADMIN/TECNICO/USER) nas rotas críticas da API, e por dono do recurso (CASL) na Ordem de Serviço, Assistência Técnica, Laudo Técnico e Documentação Técnica — técnico só edita o que está atribuído a ele
 - [x] **Infraestrutura:** Dockerização completa — PostgreSQL e Redis já rodavam isolados via Docker Compose; adicionado `Dockerfile` multi-stage pra containerizar a própria API (`docker compose up --build` sobe banco, cache e API juntos)
-- [x] **Arquitetura (System Design):** Mapa completo de arquitetura com diagramas (mermaid) — camadas do backend antes/depois, sequence diagrams de request e de cache, e resposta de escala ("o que quebraria com 1000 técnicos") em [`Backend/estudos-pleno/ARQUITETURA-ANTES-DEPOIS.md`](Backend/estudos-pleno/ARQUITETURA-ANTES-DEPOIS.md)
-- [x] **Validação & Segurança:** Validação de schema com Zod (piloto: criação/atualização de Ordem de Serviço) e middleware global de tratamento de erro, padronizando toda resposta de erro da API — rollout pros demais módulos em andamento
-- [x] **Testes automatizados (Backend):** 211 testes unitários com **Vitest** — RBAC/CASL, validação Zod, tratamento de erro global, Repository pattern (com repository fake), cache-aside (miss/hit/fallback) — `coverage` configurado com piso mínimo de 30% (ainda baixo porque boa parte do rollout de Zod/Repository segue em andamento; sobe conforme o rollout avança)
-- [ ] **Testes de integração e E2E:** ainda usam só mock do Prisma, não um Postgres real; Playwright também não configurado no Frontend
-- [x] **Automação (CI/CD):** GitHub Actions (`test.yml`) roda `tsc --noEmit`, lint e a suíte de testes (com coverage) em steps separados a cada push/PR pra `main`, fail-fast antes do teste
+- [x] **Arquitetura (System Design):** Mapa completo de arquitetura com diagramas (mermaid) — camadas do backend antes/depois, sequence diagrams de request e de cache, e resposta de escala ("o que quebraria com 1000 técnicos") em [`Backend/estudos-pleno/fire-os/ARQUITETURA-ANTES-DEPOIS.md`](Backend/estudos-pleno/fire-os/ARQUITETURA-ANTES-DEPOIS.md)
+- [x] **Validação & Segurança:** Validação de schema com Zod nas rotas de escrita e middleware global de tratamento de erro, padronizando toda resposta de erro da API
+- [x] **Testes automatizados (Backend):** 228 testes unitários com **Vitest** — RBAC/CASL, validação Zod, tratamento de erro global, Repository pattern (com repository fake), cache-aside (miss/hit/fallback), fila de upload — `coverage` com piso mínimo de 30% (hoje ~33%)
+- [x] **Testes de integração (Backend):** Postgres real via **Testcontainers** (`npm run test:integration`), incluindo E2E de autenticação
+- [ ] **E2E no Frontend:** Playwright ainda não configurado
+- [x] **Fila assíncrona:** upload de fotos da OS via BullMQ + worker separado, com retry/backoff e painel Bull Board
+- [x] **Automação (CI/CD):** GitHub Actions (`test.yml`) roda `tsc --noEmit`, lint, a suíte unitária (com coverage) e os testes de integração em steps separados a cada push/PR pra `main`
 - [ ] **Features Avançadas:** Notificações push no app mobile (Expo Notifications) e transcrição de áudio para documentação técnica (Expo Speech)
 
 ---

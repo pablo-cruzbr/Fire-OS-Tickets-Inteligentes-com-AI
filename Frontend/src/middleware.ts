@@ -3,7 +3,17 @@ import { isLocale, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from "@/i18n/config";
 
 /** Pages that need a valid session (the rest only pass through for `?lang=`). */
 function isProtected(pathname: string) {
-  return pathname.startsWith("/dashboard") || /^\/AreadeUsuario\/.+/.test(pathname);
+  return (
+    pathname.startsWith("/dashboard") ||
+    // OS digital loads through the private GET /ordemdeservico/:id, so it is useless without a session.
+    pathname.startsWith("/os-digital") ||
+    /^\/AreadeUsuario\/.+/.test(pathname)
+  );
+}
+
+/** Where to send a visitor without a valid session: the user portal has its own login. */
+function loginPathFor(pathname: string) {
+  return pathname.startsWith("/AreadeUsuario") ? "/AreadeUsuario" : "/login";
 }
 
 export async function middleware(req: NextRequest) {
@@ -28,14 +38,14 @@ export async function middleware(req: NextRequest) {
   const token = req.cookies.get("session")?.value;
 
   if (!token) {
-    const loginUrl = pathname.startsWith("/dashboard") ? "/login" : "/AreadeUsuario";
+    const loginUrl = loginPathFor(pathname);
     return NextResponse.redirect(new URL(loginUrl, req.url));
   }
 
   const isValid = await validateToken(token);
 
   if (!isValid) {
-    const loginUrl = pathname.startsWith("/dashboard") ? "/login" : "/AreadeUsuario";
+    const loginUrl = loginPathFor(pathname);
     const response = NextResponse.redirect(new URL(loginUrl, req.url));
 
     response.cookies.delete("session");
