@@ -109,6 +109,7 @@ export default function TriagemIAPage() {
             <Badge tone="primary" className="ring-1 ring-inset ring-primary/20">
               <TbSparkles className="mr-1 inline h-3.5 w-3.5" /> {ta({ pt: "Triagem automática", en: "Automatic triage" })}
             </Badge>
+            <Badge tone="warning" className="ml-2">{ta({ pt: "Prévia", en: "Preview" })}</Badge>
             <h1 className="mt-3 text-2xl font-semibold text-link">{ta({ pt: "Agente de triagem de chamados", en: "Ticket triage agent" })}</h1>
             <p className="mt-1 text-sm text-bodytext">
               {ta({ pt: "Organograma que se abre em etapas — cada passo depende do resultado do anterior, com pausa para sua aprovação.", en: "Flowchart that unfolds in steps — each step depends on the previous result, with a pause for your approval." })}
@@ -121,7 +122,7 @@ export default function TriagemIAPage() {
       </HeroCard>
 
       <div className="rounded-lg border border-warning/30 bg-lightwarning px-4 py-3 text-sm text-warningtext">
-        <strong className="font-semibold">{ta({ pt: "Protótipo de interface:", en: "Interface prototype:" })}</strong> {ta({ pt: "a classificação, os casos parecidos e a sugestão de técnico são fixos (exemplo). Na implementação real, isso é um grafo (LangGraph): classificar → buscar casos parecidos → sugerir técnico → pausa para aprovação → atribuir — cada seta é um passo de código, só a classificação e a redação usam IA de verdade.", en: "the classification, similar cases and technician suggestion are fixed (example). In the real implementation this is a graph (LangGraph): classify → find similar cases → suggest a technician → pause for approval → assign — each arrow is a code step, only the classification and the wording use real AI." })}
+        <strong className="font-semibold">{ta({ pt: "Prévia — dados de demonstração, ainda sem IA conectada.", en: "Preview — demo data, no AI connected yet." })}</strong> {ta({ pt: "A classificação, os casos parecidos e a sugestão de técnico são fixos (exemplo). Na implementação real, isso é um grafo (LangGraph): classificar → buscar casos parecidos → sugerir técnico → pausa para aprovação → atribuir — cada seta é um passo de código, só a classificação e a redação usam IA de verdade.", en: "The classification, similar cases and technician suggestion are fixed (example). In the real implementation this is a graph (LangGraph): classify → find similar cases → suggest a technician → pause for approval → assign — each arrow is a code step, only the classification and the wording use real AI." })}
       </div>
 
       <Card>

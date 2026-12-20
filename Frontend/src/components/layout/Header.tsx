@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TbLogout, TbMenu2, TbSparkles, TbTicket, TbUser } from "react-icons/tb";
 import { logoutAction } from "@/actions/logout";
 import { AskPanelModal } from "@/components/ai/AskPanelModal";
+import { Badge } from "@/components/ui";
 import { type Localized, useT } from "@/i18n/text";
 import type { SessionUser } from "@/lib/session";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -132,6 +133,11 @@ export function Header({ user, onMenuClick }: HeaderProps) {
         >
           <TbSparkles className="h-4 w-4" />
           <span className="hidden sm:inline">{t({ pt: "Perguntar à Agnis", en: "Ask Agnis" })}</span>
+          <span className="hidden sm:inline">
+            <Badge tone="warning" className="text-[10px] font-semibold">
+              {t({ pt: "Prévia", en: "Preview" })}
+            </Badge>
+          </span>
         </button>
         <LanguageSwitcher className="max-sm:hidden" />
         <ThemeToggle />

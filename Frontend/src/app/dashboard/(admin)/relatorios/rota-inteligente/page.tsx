@@ -97,6 +97,7 @@ export default function RotaInteligentePage() {
             <Badge tone="primary" className="ring-1 ring-inset ring-primary/20">
               <TbSparkles className="mr-1 inline h-3.5 w-3.5" /> {t({ pt: "Roteiro sugerido por IA", en: "AI-suggested route" })}
             </Badge>
+            <Badge tone="warning" className="ml-2">{t({ pt: "Prévia", en: "Preview" })}</Badge>
             <h1 className="mt-3 text-2xl font-semibold text-link">{t({ pt: "Carlos Souza — hoje, 19/10/2026", en: "Carlos Souza — today, 10/19/2026" })}</h1>
             <p className="mt-1 text-sm text-bodytext">{t({ pt: "6 chamados reorganizados por urgência e proximidade", en: "6 tickets reordered by urgency and proximity" })}</p>
           </div>
@@ -109,7 +110,7 @@ export default function RotaInteligentePage() {
       </HeroCard>
 
       <div className="rounded-lg border border-warning/30 bg-lightwarning px-4 py-3 text-sm text-warningtext">
-        <strong className="font-semibold">{t({ pt: "Protótipo de interface:", en: "Interface prototype:" })}</strong> {t({ pt: "a ordem das paradas abaixo é fixa, só para visualizar o layout. Na implementação real, quem calcula a rota é uma API de mapas (Google Directions, com otimização de paradas) e um critério de prioridade em código — a IA só escreve a explicação em português, ela não faz essa conta.", en: "the order of the stops below is fixed, just to preview the layout. In the real implementation, the route is computed by a maps API (Google Directions, with stop optimization) and a priority rule in code — the AI only writes the explanation, it doesn't do that math." })}
+        <strong className="font-semibold">{t({ pt: "Prévia — dados de demonstração, ainda sem IA conectada.", en: "Preview — demo data, no AI connected yet." })}</strong> {t({ pt: "A ordem das paradas abaixo é fixa, só para visualizar o layout. Na implementação real, quem calcula a rota é uma API de mapas (Google Directions, com otimização de paradas) e um critério de prioridade em código — a IA só escreve a explicação em português, ela não faz essa conta.", en: "The order of the stops below is fixed, just to preview the layout. In the real implementation, the route is computed by a maps API (Google Directions, with stop optimization) and a priority rule in code — the AI only writes the explanation, it doesn't do that math." })}
       </div>
 
       <StatGrid stats={stats.map((stat) => ({ ...stat, label: t(stat.label) }))} />

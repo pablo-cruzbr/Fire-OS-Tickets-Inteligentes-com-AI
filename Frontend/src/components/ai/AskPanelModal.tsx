@@ -600,13 +600,16 @@ export function AskPanelModal({ open, onClose }: { open: boolean; onClose: () =>
             <TbSparkles className="h-4 w-4" />
           </span>
           {ASSISTANT_NAME}
+          <Badge tone="warning" className="text-[10px] font-semibold">
+            {ta({ pt: "Prévia · em desenvolvimento", en: "Preview · in development" })}
+          </Badge>
         </span>
       }
       subtitle={ta({ pt: "Assistente de IA do Fire OS — pergunte sobre chamados e ordens de serviço", en: "Fire OS AI assistant — ask about tickets and work orders" })}
     >
       <div className="mb-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-lightwarning px-3.5 py-2.5 text-xs text-warningtext">
         <TbTool className="mt-0.5 h-4 w-4 shrink-0" />
-        {ta({ pt: "Protótipo de interface — as respostas abaixo são fixas (exemplos), ainda sem IA real por trás.", en: "Interface prototype — the answers below are fixed examples, with no real AI behind them yet." })}
+        {ta({ pt: "Prévia — respostas de demonstração, ainda sem IA conectada. Os dados abaixo são fictícios.", en: "Preview — demo answers, no AI connected yet. The data below is fictitious." })}
       </div>
 
       {messages.length > 0 && (
