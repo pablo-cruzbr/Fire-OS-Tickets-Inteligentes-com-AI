@@ -184,8 +184,12 @@ model OrdemdeServico {
   diagnostico                       String?
   solucao                           String?
   bannerassinatura                  String?
+  // Chave do objeto no S3 (assinaturas novas). Null = legado, URL do Cloudinary em bannerassinatura.
+  bannerassinaturaKey               String?
   assinante                         String?
   assinaturaDigital                 String? 
+  // Chave do objeto no S3 (assinaturas novas). Null = legado, URL do Cloudinary em assinaturaDigital.
+  assinaturaDigitalKey              String?
   created_at                        DateTime?             @default(now())
   updatedAt                         DateTime?             @updatedAt @map("updated_at") 
   agendadoEm                        DateTime? 
@@ -308,6 +312,8 @@ model FormTecnico {
 model FotoOrdemServico {
   id                String         @id @default(uuid())
   url               String
+  // Chave do objeto no S3 (fotos novas). Null = legado, URL do Cloudinary em url.
+  storageKey        String?
   ordemdeServico_id String
   created_at        DateTime       @default(now())
   ordemdeServico    OrdemdeServico @relation(fields: [ordemdeServico_id], references: [id])
