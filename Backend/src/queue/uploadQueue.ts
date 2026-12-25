@@ -6,7 +6,7 @@ import { Queue } from "bullmq";
 export const uploadQueue = new Queue("upload-imagem", {
   connection: { url: process.env.REDIS_URL },
   defaultJobOptions: {
-    // Se o Cloudinary falhar (rede ruim em campo, por exemplo), tenta de
+    // Se o S3 falhar (rede ruim em campo, por exemplo), tenta de
     // novo até 3 vezes, esperando um pouco mais a cada tentativa — em vez
     // de a foto simplesmente se perder por uma falha passageira.
     attempts: 3,

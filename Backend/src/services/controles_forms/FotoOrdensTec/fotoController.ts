@@ -1,8 +1,8 @@
 import { Request, Response } from "express";
 import prismaClient from "../../../prisma";
-import { v2 as cloudinary } from "cloudinary";
 import { UploadedFile } from "express-fileupload";
 import { uploadQueue } from "../../../queue/uploadQueue";
+import { deleteFotoFile, withSignedFotoUrls } from "../../../storage/storageUrls";
 
 export class fotoController {
   async handle(req: Request, res: Response) {
@@ -37,13 +37,15 @@ export class fotoController {
         ? (uploaded as unknown as UploadedFile[])
         : [uploaded as UploadedFile];
 
-      // Não sobe mais pro Cloudinary aqui dentro do request — só entrega um
-      // job por foto pra fila e responde na hora. Quem sobe de verdade é o
-      // uploadWorker.ts, rodando em outro processo (src/queue/uploadWorker.ts).
+      // Não sobe pro storage aqui dentro do request — só entrega um job por
+      // foto pra fila e responde na hora. Quem sobe de verdade (pro S3) é o
+      // uploadWorker.ts, rodando em outro processo (src/queue/uploadJobs.ts).
       for (const file of files) {
         await uploadQueue.add("upload-foto-os", {
           ordemdeServico_id,
           tempFilePath: file.tempFilePath,
+          mimetype: file.mimetype,
+          fileName: file.name,
         });
       }
 
@@ -64,7 +66,9 @@ export class fotoController {
         where: { ordemdeServico_id: id },
         orderBy: { created_at: "desc" },
       });
-      return res.json(fotos);
+      // Fotos novas (S3, bucket privado) ganham uma URL pré-assinada no
+      // mesmo campo `url`; as antigas (Cloudinary) voltam intactas.
+      return res.json(await withSignedFotoUrls(fotos));
     } catch (error: any) {
       return res.status(400).json({ error: error.message });
     }
@@ -81,11 +85,8 @@ export class fotoController {
         return res.status(404).json({ error: "Foto não encontrada." });
       }
 
-      const urlParts = foto.url.split("/");
-      const fileName = urlParts[urlParts.length - 1];
-      const publicId = "ordens_servico/" + fileName.split(".")[0];
-
-      await cloudinary.uploader.destroy(publicId);
+      // storageKey → DeleteObject no S3; sem chave (legado) → destroy no Cloudinary.
+      await deleteFotoFile(foto);
 
       await prismaClient.fotoOrdemServico.delete({
         where: { id },
