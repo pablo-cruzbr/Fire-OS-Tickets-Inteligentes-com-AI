@@ -1,16 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('cloudinary', () => ({
-  v2: {
-    config: vi.fn(),
-    uploader: {
-      upload: vi.fn(() => Promise.resolve({ secure_url: 'https://cloudinary.com/assinatura.jpg' })),
-    },
-  },
-}))
-
 import { UpdateOrdemdeServicoService, UpdateOrdemdeServicoController } from './UpdateOrdemdeServicoService'
 import { OrdemdeServicoRepository } from '../../../repositories/OrdemdeServicoRepository'
+
+// Storage fake (mesma ideia do repository fake): o Service não sabe que é S3.
+function makeFakeStorage() {
+  const storage = {
+    upload: vi.fn(async (...args: [Buffer | string, string, string]) => ({ key: args[1] })),
+    delete: vi.fn(),
+    getSignedUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+    markerFor: vi.fn((key: string) => `s3://bucket/${key}`),
+  }
+  return { storage, provider: () => storage }
+}
 
 // Repository fake em vez de mockar o módulo do Prisma: o Service não sabe
 // que existe um banco por trás, só sabe que tem algo com um método update().
@@ -118,19 +120,77 @@ describe('UpdateOrdemdeServicoService', () => {
     expect((dataEnviada as any).duracao).toBe(150)
   })
 
-  it('deve fazer upload da assinatura base64 para o Cloudinary', async () => {
-    const { v2: cloudinary } = await import('cloudinary')
+  it('deve fazer upload da assinatura base64 para o S3 e gravar chave + marcador', async () => {
+    const { storage, provider } = makeFakeStorage()
     const repository = makeFakeRepository()
     vi.mocked(repository.update).mockResolvedValue(ordemAtualizadaFalsa as any)
 
-    const service = new UpdateOrdemdeServicoService(repository)
+    const service = new UpdateOrdemdeServicoService(repository, provider)
     await service.execute('os-uuid-123', { assinatura: 'data:image/png;base64,iVBORw0KGgoAAAANS=' })
 
-    expect(cloudinary.uploader.upload).toHaveBeenCalled()
+    const [body, key, contentType] = storage.upload.mock.calls[0]
+    expect(Buffer.isBuffer(body)).toBe(true)
+    expect(key).toMatch(/^ordens\/os-uuid-123\/assinaturas\/[0-9a-f-]{36}\.png$/)
+    expect(contentType).toBe('image/png')
     expect(repository.update).toHaveBeenCalledWith(
       'os-uuid-123',
-      expect.objectContaining({ bannerassinatura: 'https://cloudinary.com/assinatura.jpg' })
+      expect.objectContaining({ bannerassinatura: `s3://bucket/${key}`, bannerassinaturaKey: key })
     )
+  })
+
+  it('deve subir a assinatura enviada como arquivo usando o tempFilePath', async () => {
+    const { storage, provider } = makeFakeStorage()
+    const repository = makeFakeRepository()
+    vi.mocked(repository.update).mockResolvedValue(ordemAtualizadaFalsa as any)
+
+    const service = new UpdateOrdemdeServicoService(repository, provider)
+    await service.execute('os-uuid-123', {}, { tempFilePath: '/tmp/tmp-1', mimetype: 'image/jpeg', name: 'a.jpg' } as any)
+
+    const [body, key, contentType] = storage.upload.mock.calls[0]
+    expect(body).toBe('/tmp/tmp-1')
+    expect(key).toMatch(/\.jpg$/)
+    expect(contentType).toBe('image/jpeg')
+    expect(repository.update).toHaveBeenCalledWith('os-uuid-123', expect.objectContaining({ bannerassinaturaKey: key }))
+  })
+
+  it('não sobe nada quando assinatura não é data URL', async () => {
+    const { storage, provider } = makeFakeStorage()
+    const repository = makeFakeRepository()
+    vi.mocked(repository.update).mockResolvedValue(ordemAtualizadaFalsa as any)
+
+    const service = new UpdateOrdemdeServicoService(repository, provider)
+    await service.execute('os-uuid-123', { assinatura: 'https://res.cloudinary.com/x.jpg' })
+
+    expect(storage.upload).not.toHaveBeenCalled()
+    expect(repository.update).toHaveBeenCalledWith('os-uuid-123', {})
+  })
+
+  it('devolve bannerassinatura como URL pré-assinada quando a ordem tem chave do S3', async () => {
+    const { provider } = makeFakeStorage()
+    const repository = makeFakeRepository()
+    vi.mocked(repository.update).mockResolvedValue({
+      ...ordemAtualizadaFalsa,
+      bannerassinatura: 's3://bucket/ordens/os-uuid-123/assinaturas/a.png',
+      bannerassinaturaKey: 'ordens/os-uuid-123/assinaturas/a.png',
+    } as any)
+
+    const service = new UpdateOrdemdeServicoService(repository, provider)
+    const ordem: any = await service.execute('os-uuid-123', {})
+
+    expect(ordem.bannerassinatura).toBe('https://signed.example/ordens/os-uuid-123/assinaturas/a.png')
+  })
+
+  it('devolve bannerassinatura legada (Cloudinary) intacta', async () => {
+    const { storage, provider } = makeFakeStorage()
+    const repository = makeFakeRepository()
+    const legado = { ...ordemAtualizadaFalsa, bannerassinatura: 'https://res.cloudinary.com/x.jpg', bannerassinaturaKey: null }
+    vi.mocked(repository.update).mockResolvedValue(legado as any)
+
+    const service = new UpdateOrdemdeServicoService(repository, provider)
+    const ordem: any = await service.execute('os-uuid-123', {})
+
+    expect(ordem.bannerassinatura).toBe('https://res.cloudinary.com/x.jpg')
+    expect(storage.getSignedUrl).not.toHaveBeenCalled()
   })
 
   it('deve criar atividades quando atividades_ids é um JSON válido', async () => {

@@ -1,5 +1,4 @@
 import { Request, Response } from "express";
-import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
 import { UploadedFile } from "express-fileupload";
 import { UpdateOrdemdeServicoInput } from "../../../schemas/ordemdeServico.schema";
 import { ValidationError } from "../../../errors/AppError";
@@ -7,34 +6,31 @@ import {
   OrdemdeServicoRepository,
   ordemdeServicoRepository,
 } from "../../../repositories/OrdemdeServicoRepository";
-
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_NAME,
-  api_key: process.env.CLOUDINARY_KEY,
-  api_secret: process.env.CLOUDINARY_SECRET,
-});
+import { getStorage } from "../../../storage/StorageService";
+import { StorageProvider, withSignedAssinaturaUrls } from "../../../storage/storageUrls";
+import { StoredFile, uploadAssinaturaDataUrl, uploadAssinaturaFile } from "../../../storage/assinaturaUpload";
 
 class UpdateOrdemdeServicoService {
-  constructor(private repository: OrdemdeServicoRepository = ordemdeServicoRepository) {}
+  constructor(
+    private repository: OrdemdeServicoRepository = ordemdeServicoRepository,
+    private storage: StorageProvider = getStorage,
+  ) {}
 
   async execute(id: string, body: UpdateOrdemdeServicoInput, file?: UploadedFile) {
     const updateData: any = {};
-    let bannerassinaturaUrl: string | undefined;
+    let bannerassinatura: StoredFile | undefined;
 
+    // Assinatura nova vai pro S3: a coluna bannerassinatura guarda o marcador
+    // s3://bucket/key e bannerassinaturaKey a chave (na resposta, vira URL pré-assinada).
     if (file) {
-      const result: UploadApiResponse = await cloudinary.uploader.upload(file.tempFilePath, {
-        folder: "ordens",
-      });
-      bannerassinaturaUrl = result.secure_url;
+      bannerassinatura = await uploadAssinaturaFile(id, file, this.storage);
     } else if (body.assinatura && body.assinatura.startsWith("data:image")) {
-      const result: UploadApiResponse = await cloudinary.uploader.upload(body.assinatura, {
-        folder: "assinaturas_digitais",
-      });
-      bannerassinaturaUrl = result.secure_url;
+      bannerassinatura = await uploadAssinaturaDataUrl(id, body.assinatura, this.storage);
     }
 
-    if (bannerassinaturaUrl) {
-      updateData.bannerassinatura = bannerassinaturaUrl;
+    if (bannerassinatura) {
+      updateData.bannerassinatura = bannerassinatura.marker;
+      updateData.bannerassinaturaKey = bannerassinatura.key;
     }
 
     if (body.nameTecnico !== undefined) updateData.nameTecnico = body.nameTecnico;
@@ -83,7 +79,8 @@ class UpdateOrdemdeServicoService {
       }
     }
 
-    return this.repository.update(id, updateData);
+    const ordem = await this.repository.update(id, updateData);
+    return withSignedAssinaturaUrls(ordem, this.storage);
   }
 }
 
