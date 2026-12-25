@@ -15,6 +15,8 @@ https://github.com/user-attachments/assets/e92169b7-23c2-4fe3-bc6a-10abf8c70550
   <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white" /></a>
   <a href="https://www.prisma.io/"><img src="https://img.shields.io/badge/Prisma-2D3748?style=for-the-badge&logo=prisma&logoColor=white" /></a>
   <a href="https://expo.dev/"><img src="https://img.shields.io/badge/Expo-000020?style=for-the-badge&logo=expo&logoColor=white" /></a>
+  <a href="https://redis.io/"><img src="https://img.shields.io/badge/Redis_%2B_BullMQ-DC382D?style=for-the-badge&logo=redis&logoColor=white" /></a>
+  <a href="https://aws.amazon.com/s3/"><img src="https://img.shields.io/badge/AWS_S3-569A31?style=for-the-badge&logo=amazons3&logoColor=white" /></a>
 </p>
 
 <p align="center">
@@ -258,7 +260,7 @@ npm install
 
 # Configure as variáveis de ambiente
 cp .env.example .env.local
-# Edite com a URL do seu backend
+# Edite NEXT_PUBLIC_API_URL com a URL do seu backend (local: http://localhost:3334)
 
 npm run dev
 # Acesse: http://localhost:3000
@@ -270,7 +272,7 @@ npm run dev
 cd FireOS-App
 npm install
 
-# Configure a URL da API em src/services/api.ts
+# Defina EXPO_PUBLIC_API_URL (URL da API) num .env ou no perfil do eas.json
 # Inicie o Expo
 npx expo start
 ```
@@ -281,7 +283,7 @@ npx expo start
 |---|---|---|
 | `DATABASE_URL` | Backend | String de conexão PostgreSQL |
 | `JWT_SECREATE` | Backend | Chave secreta para tokens JWT (o código lê esse nome, com essa grafia) |
-| `AWS_REGION` | Backend | Região do bucket S3 (padrão `sa-east-1`) |
+| `AWS_REGION` | Backend | Região do bucket S3, ex.: `us-east-2` (padrão no código: `sa-east-1`) |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Backend | Credenciais IAM com `s3:PutObject`, `s3:GetObject` e `s3:DeleteObject` no bucket |
 | `S3_BUCKET` | Backend | Nome do bucket privado das fotos e assinaturas novas |
 | `CLOUDINARY_NAME` / `CLOUDINARY_KEY` / `CLOUDINARY_SECRET` | Backend | **Legado:** só para apagar fotos antigas que ainda estão no Cloudinary |
@@ -309,6 +311,7 @@ Hoje mantenho este projeto como portfólio autoral e continuo evoluindo a arquit
 - [x] **Validação & Segurança:** Validação de schema com Zod nas rotas de escrita e middleware global de tratamento de erro, padronizando toda resposta de erro da API
 - [x] **Testes automatizados (Backend):** 279 testes unitários com **Vitest** — RBAC/CASL, validação Zod, tratamento de erro global, Repository pattern (com repository fake), cache-aside (miss/hit/fallback), fila de upload, storage S3 (upload, URL pré-assinada, legado Cloudinary) — `coverage` com piso mínimo de 30% (hoje ~39%)
 - [x] **Testes de integração (Backend):** Postgres real via **Testcontainers** (`npm run test:integration`), incluindo E2E de autenticação
+- [x] **Armazenamento em nuvem (AWS S3):** fotos e assinaturas novas migradas do Cloudinary para um bucket S3 privado, com URLs pré-assinadas e um `StorageService` único (trocar de provedor fica num lugar só); arquivos antigos seguem no Cloudinary, sem migração de dados
 - [ ] **E2E no Frontend:** Playwright ainda não configurado
 - [x] **Fila assíncrona:** upload de fotos da OS via BullMQ + worker separado, com retry/backoff e painel Bull Board
 - [x] **Automação (CI/CD):** GitHub Actions (`test.yml`) roda `tsc --noEmit`, lint, a suíte unitária (com coverage) e os testes de integração em steps separados a cada push/PR pra `main`
