@@ -1,5 +1,6 @@
 import prismaClient from "../../../prisma";
 import redisClient from "../../../redis";
+import { withSignedAssinaturaUrlsList } from "../../../storage/storageUrls";
 
 const TOTALS_CACHE_TTL_SECONDS = 30;
 
@@ -126,6 +127,7 @@ class ListOrdemdeServicoService {
         solucao: true,
         assinante: true,
         bannerassinatura: true,
+        bannerassinaturaKey: true,
         duracao: true,
         startedAt: true,
         endedAt: true,
@@ -192,7 +194,8 @@ class ListOrdemdeServicoService {
     const totals = await this.getTotais(whereCondition);
 
     return {
-      controles,
+      // bannerassinatura do S3 vira URL pré-assinada; a do Cloudinary (legado) volta intacta.
+      controles: await withSignedAssinaturaUrlsList(controles),
       ...totals,
       page: currentPage,
       limit: currentLimit,

@@ -1,4 +1,5 @@
 import prismaClient from "../../../prisma";
+import { withSignedAssinaturaUrls } from "../../../storage/storageUrls";
 
 interface GetOSRequest {
     id: string;
@@ -26,6 +27,7 @@ class ListOrdemdeServicoId {
                 solucao: true,
                 assinante: true,
                 bannerassinatura: true,
+                bannerassinaturaKey: true,
                 startedAt: true,
                 endedAt: true,
                 duracao: true,
@@ -137,7 +139,8 @@ class ListOrdemdeServicoId {
             },
         });
 
-        return ordem; 
+        // bannerassinatura do S3 vira URL pré-assinada; a do Cloudinary (legado) volta intacta.
+        return withSignedAssinaturaUrls(ordem);
     }
 }
 

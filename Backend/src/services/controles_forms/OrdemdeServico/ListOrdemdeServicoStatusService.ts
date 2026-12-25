@@ -1,4 +1,5 @@
 import prismaClient from "../../../prisma";
+import { withSignedAssinaturaUrlsList } from "../../../storage/storageUrls";
 
 interface TicketsRequest{
   statusOrdemdeServico_id: string;
@@ -11,7 +12,7 @@ class ListOrdemdeServicoStatusService{
         statusOrdemdeServico_id: statusOrdemdeServico_id
       }
     })
-    return findByCategory
+    return withSignedAssinaturaUrlsList(findByCategory)
   }
 }
 

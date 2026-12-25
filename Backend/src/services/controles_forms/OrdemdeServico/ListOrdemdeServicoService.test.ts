@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('../../../prisma', () => ({
   default: {
@@ -22,6 +22,7 @@ vi.mock('../../../redis', () => ({
 import prismaClient from '../../../prisma'
 import redisClient from '../../../redis'
 import { ListOrdemdeServicoService } from './ListOrdemdeServicoService'
+import { setDefaultStorage } from '../../../storage/StorageService'
 
 const usuarioAdmin = { role: 'ADMIN', tecnico_id: null }
 
@@ -79,5 +80,32 @@ describe('ListOrdemdeServicoService — cache dos totais', () => {
 
     expect(prismaClient.ordemdeServico.count).toHaveBeenCalledTimes(8)
     expect(resultado.total).toBe(0)
+  })
+})
+
+describe('ListOrdemdeServicoService — URL da assinatura (S3 x Cloudinary legado)', () => {
+  afterEach(() => setDefaultStorage(undefined))
+
+  it('troca bannerassinatura por URL pré-assinada só nas ordens com chave do S3', async () => {
+    const legado = 'https://res.cloudinary.com/demo/image/upload/v1/assinaturas_digitais/x.jpg'
+    const getSignedUrl = vi.fn(async (key: string) => `https://signed.example/${key}`)
+    setDefaultStorage({ upload: vi.fn(), delete: vi.fn(), getSignedUrl, markerFor: vi.fn() })
+    vi.mocked(prismaClient.user.findFirst).mockResolvedValue(usuarioAdmin as any)
+    vi.mocked(redisClient.get).mockResolvedValue(null)
+    vi.mocked(prismaClient.ordemdeServico.count).mockResolvedValue(0)
+    vi.mocked(prismaClient.ordemdeServico.findMany).mockResolvedValue([
+      { id: 'os-1', bannerassinatura: 's3://bucket/ordens/os-1/assinaturas/a.png', bannerassinaturaKey: 'ordens/os-1/assinaturas/a.png' },
+      { id: 'os-2', bannerassinatura: legado, bannerassinaturaKey: null },
+      { id: 'os-3', bannerassinatura: null, bannerassinaturaKey: null },
+    ] as any)
+
+    const { controles } = await new ListOrdemdeServicoService().execute({ user_id: 'user-1' })
+
+    expect(controles.map((c: any) => c.bannerassinatura)).toEqual([
+      'https://signed.example/ordens/os-1/assinaturas/a.png',
+      legado,
+      null,
+    ])
+    expect(getSignedUrl).toHaveBeenCalledOnce()
   })
 })

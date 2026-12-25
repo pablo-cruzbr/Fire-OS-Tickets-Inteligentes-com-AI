@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { TimeOrdemdeServicoService } from "../../../../services/controles_forms/OrdemdeServico/time/TimeOrdemdeServicoService";
+import { withSignedAssinaturaUrls } from "../../../../storage/storageUrls";
 
 export class TimeOrdemdeServicoController {
   async iniciar(req: Request, res: Response) {
@@ -8,7 +9,7 @@ export class TimeOrdemdeServicoController {
       if (!id) return res.status(400).json({ error: "ID da ordem é obrigatório." });
 
       const ordem = await TimeOrdemdeServicoService.iniciarOrdem(id);
-      return res.json(ordem);
+      return res.json(await withSignedAssinaturaUrls(ordem));
     } catch (error: any) {
       console.error("Erro ao iniciar OS:", error.message);
       const status = error.message.includes("não encontrada") ? 404 : 400;
@@ -22,7 +23,7 @@ export class TimeOrdemdeServicoController {
       if (!id) return res.status(400).json({ error: "ID da ordem é obrigatório." });
 
       const ordem = await TimeOrdemdeServicoService.concluirOrdem(id);
-      return res.json(ordem);
+      return res.json(await withSignedAssinaturaUrls(ordem));
     } catch (error: any) {
       console.error("Erro ao concluir OS:", error.message);
       const status = error.message.includes("não encontrada") ? 404 : 400;
@@ -36,7 +37,7 @@ export class TimeOrdemdeServicoController {
       if (!id) return res.status(400).json({ error: "ID da ordem é obrigatório." });
 
       const ordem = await TimeOrdemdeServicoService.pausarOrdem(id);
-      return res.json(ordem);
+      return res.json(await withSignedAssinaturaUrls(ordem));
     } catch (error: any) {
       console.error("Erro ao pausar OS:", error.message);
       const status = error.message.includes("não pode ser pausada") ? 400 : 500;
@@ -50,7 +51,7 @@ export class TimeOrdemdeServicoController {
       if (!id) return res.status(400).json({ error: "ID da ordem é obrigatório." });
 
       const ordem = await TimeOrdemdeServicoService.retomarOrdem(id);
-      return res.json(ordem);
+      return res.json(await withSignedAssinaturaUrls(ordem));
     } catch (error: any) {
       console.error("Erro ao retomar OS:", error.message);
       const status = error.message.includes("não pode ser retomada") ? 400 : 500;
@@ -73,7 +74,7 @@ export class TimeOrdemdeServicoController {
         endedAt: parsedEndedAt,
       });
 
-      return res.json(ordem);
+      return res.json(await withSignedAssinaturaUrls(ordem));
     } catch (error: any) {
       console.error("Erro ao atualizar tempo:", error.message);
       return res.status(500).json({ error: error.message });
