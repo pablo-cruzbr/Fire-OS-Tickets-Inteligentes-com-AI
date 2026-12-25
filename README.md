@@ -71,7 +71,8 @@ graph TB
   end
 
   subgraph External["☁️ Serviços Externos"]
-    CDN["Cloudinary<br/>(Upload de Imagens)"]
+    S3["AWS S3 — bucket privado<br/>(fotos e assinaturas novas)"]
+    CDN["Cloudinary<br/>(só arquivos legados)"]
     MAPS["Google Maps / Waze<br/>(Navegação do Técnico)"]
     AI["Groq (LLM)<br/>via Vercel AI SDK"]
   end
@@ -82,8 +83,12 @@ graph TB
   API -->|"cache-aside (totais, listas)"| REDIS
   API -->|"POST /foto → job na fila"| REDIS
   REDIS -->|"fila upload-imagem"| WORKER
-  WORKER -->|"upload (3 tentativas)"| CDN
+  WORKER -->|"PutObject (3 tentativas)"| S3
   WORKER -->|"grava FotoOrdemServico"| DB
+  API -->|"assinatura: PutObject · leitura: URL pré-assinada · DeleteObject"| S3
+  API -->|"delete de foto legada"| CDN
+  FE -.->|"GET URL pré-assinada"| S3
+  APP -.->|"GET URL pré-assinada"| S3
   API -->|"/ai/chat"| AI
   APP -->|"Deep Link"| MAPS
 ```
@@ -104,7 +109,9 @@ Cliente ──► express.json / cors / fileUpload
         ──► errorHandler  Zod 422 · AppError · Prisma P2002 409 / P2025 404 / P2003 400 · 500
 ```
 
-Upload de fotos é assíncrono: `POST /foto` coloca um job na fila BullMQ e responde `202` na hora. O worker (`npm run worker`) envia a foto ao Cloudinary e grava o registro no Postgres, com 3 tentativas e backoff exponencial. Painel da fila: `npm run queue:dashboard` (Bull Board).
+Upload de fotos é assíncrono: `POST /foto` coloca um job na fila BullMQ e responde `202` na hora. O worker (`npm run worker`) envia a foto ao AWS S3 (`ordens/<ordemId>/fotos/<uuid>.<ext>`) e grava o registro no Postgres, com 3 tentativas e backoff exponencial. Painel da fila: `npm run queue:dashboard` (Bull Board).
+
+Armazenamento de arquivos (`src/storage/`): fotos e assinaturas **novas** vão para um bucket S3 **privado**; o banco guarda a chave do objeto (`storageKey`, `bannerassinaturaKey`, `assinaturaDigitalKey`) e um marcador `s3://bucket/key` na coluna de URL. Nas respostas da API, quem tem chave recebe uma URL pré-assinada (válida por 1h) no mesmo campo de sempre (`url`, `bannerassinatura`, `assinatura`), então Web e App não mudam. Arquivos **antigos** continuam no Cloudinary: a URL completa fica no banco e é devolvida intacta, e apagar uma foto antiga ainda usa `cloudinary.uploader.destroy` (fotos novas usam `DeleteObject`). O bucket precisa de uma regra CORS liberando `GET` para a origem do Web Dashboard: o download do PDF em `/os-digital` carrega as imagens com `crossOrigin="anonymous"` (html2canvas). `<img>` comum e o App não precisam de CORS.
 
 ---
 
@@ -176,7 +183,7 @@ fire-os/                              # Monorepo
 - Filtro automático por técnico atribuído (segurança de dados)
 - Timer de OS: Iniciar → Pausar → Retomar → Concluir com cálculo de duração real
 - Geolocalização com deep link para Waze e Google Maps
-- Upload de fotos via `expo-image-picker` + Cloudinary (com prevenção de duplicatas)
+- Upload de fotos via `expo-image-picker` + API → AWS S3 (com prevenção de duplicatas)
 - Assinatura digital integrada (`react-native-signature-canvas`)
 - Loading overlay e validação de campos no login
 - Atualização ao vivo do modal após edição
@@ -188,7 +195,7 @@ fire-os/                              # Monorepo
 - Validação de entrada com Zod (30 schemas, aplicados nas rotas de escrita) e middleware global de tratamento de erro — erro de input vira 422 com a lista de campos, erros do Prisma viram o status HTTP certo automaticamente
 - Camada de Repository com injeção de dependência (14 repositórios) — Service não fala direto com o Prisma, fica testável com um repository fake
 - Cache-aside com Redis (totais de status, lista de técnicos) com TTL calibrado por tipo de dado e fallback automático se o Redis cair, sem derrubar a rota
-- Fila assíncrona (BullMQ + Redis) no upload de fotos da OS — a API responde `202` na hora e um worker separado envia ao Cloudinary, com retry e backoff exponencial
+- Fila assíncrona (BullMQ + Redis) no upload de fotos da OS — a API responde `202` na hora e um worker separado envia ao AWS S3, com retry e backoff exponencial
 - Assistente de IA (`POST /ai/chat`, rota privada) com Groq via Vercel AI SDK
 - Criptografia de senhas com bcrypt
 - ORM Prisma com PostgreSQL — migrações versionadas
@@ -207,9 +214,9 @@ fire-os/                              # Monorepo
 | **Backend** | Node.js, Express, TypeScript, JWT, bcrypt, Zod, CASL |
 | **Banco de Dados** | PostgreSQL, Prisma ORM |
 | **Cache & Filas** | Redis (cache-aside), BullMQ + Bull Board (upload de fotos) |
-| **Armazenamento** | Cloudinary (imagens) |
+| **Armazenamento** | AWS S3 (bucket privado + URLs pré-assinadas) para imagens novas; Cloudinary só para arquivos legados |
 | **IA** | Vercel AI SDK + Groq |
-| **Testes & CI** | Vitest (backend, 228 testes unitários, ~33% de cobertura), Testcontainers (integração/E2E com Postgres real), GitHub Actions |
+| **Testes & CI** | Vitest (backend, 279 testes unitários, ~39% de cobertura), Testcontainers (integração/E2E com Postgres real), GitHub Actions |
 | **Infraestrutura** | Docker + Docker Compose (Postgres, Redis, API) |
 | **Deploy Mobile** | Expo EAS Build + EAS Update |
 
@@ -274,7 +281,10 @@ npx expo start
 |---|---|---|
 | `DATABASE_URL` | Backend | String de conexão PostgreSQL |
 | `JWT_SECREATE` | Backend | Chave secreta para tokens JWT (o código lê esse nome, com essa grafia) |
-| `CLOUDINARY_NAME` / `CLOUDINARY_KEY` / `CLOUDINARY_SECRET` | Backend | Credenciais do Cloudinary |
+| `AWS_REGION` | Backend | Região do bucket S3 (padrão `sa-east-1`) |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Backend | Credenciais IAM com `s3:PutObject`, `s3:GetObject` e `s3:DeleteObject` no bucket |
+| `S3_BUCKET` | Backend | Nome do bucket privado das fotos e assinaturas novas |
+| `CLOUDINARY_NAME` / `CLOUDINARY_KEY` / `CLOUDINARY_SECRET` | Backend | **Legado:** só para apagar fotos antigas que ainda estão no Cloudinary |
 | `REDIS_URL` | Backend | Conexão Redis (cache e fila BullMQ) |
 | `GROQ_API_KEY` | Backend | Chave da API Groq (assistente de IA) |
 | `NEXT_PUBLIC_API_URL` | Frontend | URL base da API |
@@ -297,7 +307,7 @@ Hoje mantenho este projeto como portfólio autoral e continuo evoluindo a arquit
 - [x] **Infraestrutura:** Dockerização completa — PostgreSQL e Redis já rodavam isolados via Docker Compose; adicionado `Dockerfile` multi-stage pra containerizar a própria API (`docker compose up --build` sobe banco, cache e API juntos)
 - [x] **Arquitetura (System Design):** Mapa completo de arquitetura com diagramas (mermaid) — camadas do backend antes/depois, sequence diagrams de request e de cache, e resposta de escala ("o que quebraria com 1000 técnicos") em [`Backend/estudos-pleno/fire-os/ARQUITETURA-ANTES-DEPOIS.md`](Backend/estudos-pleno/fire-os/ARQUITETURA-ANTES-DEPOIS.md)
 - [x] **Validação & Segurança:** Validação de schema com Zod nas rotas de escrita e middleware global de tratamento de erro, padronizando toda resposta de erro da API
-- [x] **Testes automatizados (Backend):** 228 testes unitários com **Vitest** — RBAC/CASL, validação Zod, tratamento de erro global, Repository pattern (com repository fake), cache-aside (miss/hit/fallback), fila de upload — `coverage` com piso mínimo de 30% (hoje ~33%)
+- [x] **Testes automatizados (Backend):** 279 testes unitários com **Vitest** — RBAC/CASL, validação Zod, tratamento de erro global, Repository pattern (com repository fake), cache-aside (miss/hit/fallback), fila de upload, storage S3 (upload, URL pré-assinada, legado Cloudinary) — `coverage` com piso mínimo de 30% (hoje ~39%)
 - [x] **Testes de integração (Backend):** Postgres real via **Testcontainers** (`npm run test:integration`), incluindo E2E de autenticação
 - [ ] **E2E no Frontend:** Playwright ainda não configurado
 - [x] **Fila assíncrona:** upload de fotos da OS via BullMQ + worker separado, com retry/backoff e painel Bull Board
